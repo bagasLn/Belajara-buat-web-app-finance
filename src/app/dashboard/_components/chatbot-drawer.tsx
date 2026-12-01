@@ -10,7 +10,12 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from "@/components/ui/drawer";
-import { handleChatStreaming } from "@/features/ai/chat";
+import {
+  createChatSession,
+  getChatSession,
+  handleChatStreaming,
+  updateChatSession,
+} from "@/features/ai/chat";
 import { cn } from "@/lib/utils";
 import {
   ArrowLeftIcon,
@@ -24,23 +29,34 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import ChatbotTextarea from "./chatbot-textarea";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import Markdown from "react-markdown";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { Conversation } from "@/app/types/ai";
+import { ChatSession, Conversation } from "@/app/types/ai";
+import { toast } from "sonner";
 
 export default function ChatbotDrawer() {
   const chatRef = useRef<HTMLDivElement>(null);
   const [conversation, setConversation] = useState<Conversation[]>([]);
   const [isThinking, setIsThinking] = useState<boolean>(false);
-  const [mode, setMode] = useState<"general" | "personal">("general");
+  const [mode, setMode] = useState<"general" | "personal">("personal");
 
   const [showHistory, setShowHistory] = useState<boolean>(false);
 
+  const [activeChatSession, setActiveChatSession] = useState<string | null>(
+    null,
+  );
+
+  const { data: chatSessions = [], refetch: refetchSessions } = useQuery<
+    ChatSession[]
+  >({
+    queryKey: ["chatSessions"],
+    queryFn: getChatSession,
+  });
   // const { mutate: handleChatMutation, isPending } = useMutation({
   //   mutationFn: ({
   //     isThinking,
@@ -100,17 +116,25 @@ export default function ChatbotDrawer() {
   // });
 
   const { mutate: handleChatMutation, isPending } = useMutation({
-    mutationFn: async ({ isThinking }: { isThinking: boolean }) => {
+    mutationFn: async ({
+      isThinking,
+      sessionId,
+      history,
+    }: {
+      isThinking: boolean;
+      sessionId: string;
+      history: Conversation[];
+    }) => {
+      let finalThougt = "";
+      let finalAnswer = "";
+      let historyFromAI: Conversation[] = [];
+
       if (isThinking) {
         setConversation((prev) => [
           ...prev,
           { role: "model", parts: [{ thought: true, text: "" }, { text: "" }] },
         ]);
-        const response = await handleChatStreaming(
-          conversation,
-          isThinking,
-          mode,
-        );
+        const response = await handleChatStreaming(history, isThinking, mode);
         for await (const chunk of response) {
           setConversation((prev) => {
             const newConversation = [...prev];
@@ -134,20 +158,38 @@ export default function ChatbotDrawer() {
                 },
               ],
             };
+            historyFromAI = newConversation;
             return newConversation;
           });
+
+          if (chunk.startsWith("[thought]")) {
+            finalThougt += chunk.replace("[thought]", "");
+          } else {
+            finalAnswer += chunk;
+          }
         }
+
+        if (historyFromAI.length === 0) {
+          historyFromAI = [
+            ...history,
+            {
+              role: "model",
+              parts: [
+                { thought: true, text: finalThougt },
+                { text: finalAnswer },
+              ],
+            },
+          ];
+        }
+        await updateChatSession(sessionId, historyFromAI);
+        refetchSessions();
         return response;
       } else {
         setConversation((prev) => [
           ...prev,
           { role: "model", parts: [{ text: "" }] },
         ]);
-        const response = await handleChatStreaming(
-          conversation,
-          isThinking,
-          mode,
-        );
+        const response = await handleChatStreaming(history, isThinking, mode);
         for await (const chunk of response) {
           setConversation((prev) => {
             const newConversation = [...prev];
@@ -159,9 +201,23 @@ export default function ChatbotDrawer() {
                 { text: newConversation[lastIndex].parts[0].text + chunk },
               ],
             };
+            historyFromAI = newConversation;
             return newConversation;
           });
+          finalAnswer += chunk;
         }
+
+        if (historyFromAI.length === 0) {
+          historyFromAI = [
+            ...history,
+            {
+              role: "model",
+              parts: [{ text: finalAnswer }],
+            },
+          ];
+        }
+        await updateChatSession(sessionId, historyFromAI);
+        refetchSessions();
         return response;
       }
     },
@@ -193,13 +249,34 @@ export default function ChatbotDrawer() {
     },
   });
 
-  function sendMessage(message: string) {
+  async function sendMessage(message: string) {
     const newMessage = {
       role: "user",
       parts: [{ text: message }],
     };
-    setConversation((prev) => [...prev, newMessage]);
-    handleChatMutation({ isThinking });
+
+    const history = [...conversation, newMessage];
+    setConversation(history);
+    let sessionId = activeChatSession;
+
+    try {
+      if (!sessionId) {
+        const title =
+          message.substring(0, 30) + (message.length > 30 ? "..." : "");
+        const newSession: ChatSession = await createChatSession(title);
+        sessionId = newSession.id;
+        setActiveChatSession(sessionId);
+      } else {
+        await updateChatSession(sessionId, history);
+      }
+      handleChatMutation({ isThinking, sessionId, history });
+      refetchSessions();
+    } catch (error) {
+      toast.error(
+        "Failed to save message" +
+          (error instanceof Error ? error.message : String(error)),
+      );
+    }
   }
 
   useEffect(() => {
@@ -210,6 +287,23 @@ export default function ChatbotDrawer() {
       });
     }
   }, [conversation]);
+
+  function selectSession(sessionId: string) {
+    const session = chatSessions.find((s) => s.id === sessionId);
+    if (session) {
+      setConversation(session.messages);
+      setActiveChatSession(sessionId);
+      setShowHistory(false);
+    } else {
+      toast.error("Chat session not found");
+    }
+  }
+
+  function startNewChat() {
+    setActiveChatSession(null);
+    setConversation([]);
+    setShowHistory(false);
+  }
 
   return (
     <Drawer direction="right" modal={false}>
@@ -255,7 +349,7 @@ export default function ChatbotDrawer() {
 
           <div className="flex items-center gap-1.5 ml-auto">
             {showHistory ? (
-              <Button>
+              <Button onClick={startNewChat}>
                 <PlusIcon className="size-4" />
                 New Chat
               </Button>
@@ -274,6 +368,7 @@ export default function ChatbotDrawer() {
                   variant="outline"
                   size="icon"
                   className="cursor-pointer"
+                  onClick={startNewChat}
                 >
                   <PlusIcon className="size-4" />
                 </Button>
@@ -290,27 +385,42 @@ export default function ChatbotDrawer() {
         <div className="flex flex-col flex-1 min-h-0 px-4 py-2 overflow-y-auto no-scrollbar">
           {showHistory ? (
             <div>
-              <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
-                <MessageSquareIcon className="size-10 text-muted-foreground/40" />
-                <h4 className="text-sm font-medium text-muted-foreground">
-                  No chat history yet
-                </h4>
-                <p className="text-xs text-muted-foreground/70">
-                  Star a new conversation to get financial advice
-                </p>
-              </div>
-              {/* <div className="flex flex-col gap-2 overflow-y-auto">
-                <div className="flex items-center justify-between p-3 text-left transition-all cursor-pointer rounded-xl border-border hover:bg-muted/70 group">
-                  <span className="font-medium truncate">Title</span>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="cursor-pointer hover:text-destructive text-muted-foreground"
-                  >
-                    <Trash2Icon />
-                  </Button>
+              {chatSessions.length > 0 ? (
+                <div className="flex flex-col gap-2 overflow-y-auto">
+                  {chatSessions.map((chatSession) => (
+                    <div
+                      key={chatSession.id}
+                      onClick={() => selectSession(chatSession.id)}
+                      className={cn(
+                        "flex items-center justify-between p-3 text-left transition-all border cursor-pointer rounded-xl border-border hover:bg-muted/70 group",
+                        activeChatSession === chatSession.id &&
+                          "border-primary bg-primary-5 hover:bg-primary/5",
+                      )}
+                    >
+                      <span className="font-medium truncate">
+                        {chatSession.title}
+                      </span>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="cursor-pointer hover:text-destructive text-muted-foreground"
+                      >
+                        <Trash2Icon />
+                      </Button>
+                    </div>
+                  ))}
                 </div>
-              </div> */}
+              ) : (
+                <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
+                  <MessageSquareIcon className="size-10 text-muted-foreground/40" />
+                  <h4 className="text-sm font-medium text-muted-foreground">
+                    No chat history yet
+                  </h4>
+                  <p className="text-xs text-muted-foreground/70">
+                    Star a new conversation to get financial advice
+                  </p>
+                </div>
+              )}
             </div>
           ) : conversation.length > 0 ? (
             <div
@@ -344,13 +454,17 @@ export default function ChatbotDrawer() {
                             {part.thought ? (
                               <Collapsible>
                                 <CollapsibleTrigger asChild>
-                                  <Button variant="ghost">
+                                  <Button
+                                    variant="secondary"
+                                    className="mt-1 text-xs font-medium cursor-pointer"
+                                    size="sm"
+                                  >
                                     Look This Thinking
                                     <ChevronDownIcon />
                                   </Button>
                                 </CollapsibleTrigger>
                                 <CollapsibleContent>
-                                  <div className="pl-2 ml-4 border-l">
+                                  <div className="pl-2 ml-4 italic border-l border-muted text-muted-foreground">
                                     <Markdown>{part.text}</Markdown>
                                   </div>
                                 </CollapsibleContent>

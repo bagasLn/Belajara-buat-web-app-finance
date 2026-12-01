@@ -25,7 +25,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
-import z, { email } from "zod";
+import z from "zod";
 
 const infoSchema = z.object({
   full_name: z.string().min(1, "Full name is required"),
@@ -136,7 +136,7 @@ export default function ProfilePage() {
         <p>Manage you account profile details and securty option</p>
       </section>
 
-      <div className="grid lg:grid-cols-2 gap-6">
+      <div className="grid gap-6 lg:grid-cols-2">
         <Card className="gap-4">
           <CardHeader>
             <CardTitle className="text-2xl font-bold">
@@ -158,7 +158,7 @@ export default function ProfilePage() {
                     placeholder="insert your email"
                     disabled={true}
                   />
-                  <span className="text-xs text-muted-foreground mt-1">
+                  <span className="mt-1 text-xs text-muted-foreground">
                     Email addres cannot be change
                   </span>
                 </Field>
@@ -205,10 +205,10 @@ export default function ProfilePage() {
                 />
               </FieldGroup>
             </CardContent>
-            <CardFooter className="flex-col space-y-4 pt-6">
+            <CardFooter className="flex-col pt-6 space-y-4">
               <Button
                 type="submit"
-                className="w-full text-md font-semibold py-5 cursor-pointer"
+                className="w-full py-5 font-semibold cursor-pointer text-md"
               >
                 {isPending ? (
                   <div className="flex gap-2">
@@ -231,8 +231,8 @@ export default function ProfilePage() {
             <CardDescription>
               Update your password ti keep your account secure
             </CardDescription>
-            <div className=" p-3 rounded-xl border border-border/40 bg-muted/30 text-xs space-y-3">
-              <div className="font-semibold text-muted-foreground flex items-center gap-2">
+            <div className="p-3 space-y-3 text-xs border rounded-xl border-border/40 bg-muted/30">
+              <div className="flex items-center gap-2 font-semibold text-muted-foreground">
                 <ShieldCheckIcon className="size-3 text-primary" />
                 Password securty rules:
               </div>
@@ -290,10 +290,10 @@ export default function ProfilePage() {
                 />
               </FieldGroup>
             </CardContent>
-            <CardFooter className="flex-col space-y-4 pt-6">
+            <CardFooter className="flex-col pt-6 space-y-4">
               <Button
                 type="submit"
-                className="w-full text-md font-semibold py-5 cursor-pointer"
+                className="w-full py-5 font-semibold cursor-pointer text-md"
               >
                 {isPending ? (
                   <div className="flex gap-2">

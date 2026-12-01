@@ -6,7 +6,7 @@ export type Conversation = {
 export type ChatSession = {
   id: string;
   title: string;
-  message: Conversation[];
+  messages: Conversation[];
   user_id: string;
   created_at: string;
   updated_at: string;

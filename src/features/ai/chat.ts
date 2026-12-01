@@ -11,6 +11,8 @@ import {
   Part,
 } from "@google/genai";
 import { getTransactionDeclaration } from "./function-transaction";
+import { createClient } from "@/lib/supabase/server";
+import { getUserData } from "../auth/action";
 
 export async function handleChat(
   conversation: Conversation[],
@@ -57,7 +59,7 @@ export async function handleChat(
 async function generalChat(conversation: Content[], isThinking?: boolean) {
   const ai = createAI();
   const response = await ai.models.generateContentStream({
-    model: "gemini-3.6-flash",
+    model: "gemini-3.5-flash",
     contents: [...conversation],
     config: {
       thinkingConfig: {
@@ -214,7 +216,7 @@ export async function* handleChatStreaming(
     let running = true;
     while (running) {
       const response = await ai.models.generateContentStream({
-        model: "gemini-3.5-flash-lite",
+        model: "gemini-3.5-flash",
         contents,
         config: {
           tools: [
@@ -309,4 +311,60 @@ export async function* handleChatStreaming(
   //     yield chunk.text; //yield itu digunakan untuk menghentikan sementara sebuah proses, dan akan di lanjutkan kembali, seperti proses loading (dan menggunakan tanda * di akhir kata function)
   //   }
   // }
+}
+
+export async function createChatSession(title: string = "New Conversation") {
+  const supabase = await createClient();
+  const user = await getUserData();
+  if (!user) throw new Error("Unauthorized");
+
+  const { data, error } = await supabase
+    .from("chat_sessions")
+    .insert({
+      title,
+      user_id: user.id,
+      messages: [],
+    })
+    .select("*")
+    .single();
+
+  if (error) throw new Error(error.message);
+
+  return data;
+}
+
+export async function updateChatSession(id: string, messages: Conversation[]) {
+  const supabase = await createClient();
+  const user = await getUserData();
+
+  if (!user) throw new Error("Unauthorized");
+
+  const { error, success } = await supabase
+    .from("chat_sessions")
+    .update({
+      messages,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", id)
+    .eq("user_id", user.id);
+
+  if (error) throw new Error(error.message);
+
+  return { success };
+}
+
+export async function getChatSession() {
+  const supabase = await createClient();
+  const user = await getUserData();
+  if (!user) throw new Error("Unauthorized");
+
+  const { data, error } = await supabase
+    .from("chat_sessions")
+    .select("*")
+    .eq("user_id", user.id)
+    .order("updated_at", { ascending: false });
+
+  if (error) throw new Error(error.message);
+
+  return data || [];
 }
