@@ -1,7 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp";
 import { registerTools } from "./tools";
 import { registerPrompts } from "./prompts";
-import { registerResources } from "./resources";
+import { registerResource } from "./resources";
 
 export function createMcpServer(): McpServer {
   const server = new McpServer({
@@ -10,7 +10,7 @@ export function createMcpServer(): McpServer {
   });
 
   registerTools(server);
-  registerResources(server);
+  registerResource(server);
   registerPrompts(server);
 
   return server;
