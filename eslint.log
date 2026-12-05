@@ -1,0 +1,6 @@
+
+c:\eNgineer\WPU\finance\src\mcp\tools.ts
+  340:15  warning  'result' is assigned a value but never used  @typescript-eslint/no-unused-vars
+
+✖ 1 problem (0 errors, 1 warning)
+
