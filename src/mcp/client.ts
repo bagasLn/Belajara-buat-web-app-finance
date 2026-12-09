@@ -12,8 +12,8 @@ export interface McpAuthSession {
 let cacheSession: McpAuthSession | null = null;
 
 function createSupabaseClient(): SupabaseClient {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseKey = process.env.NEXT_PUBLIC_PUBLISHABLE_KEY;
+  const supabaseUrl = process.env.SUPABASE_URL;
+  const supabaseKey = process.env.PUBLISHABLE_KEY;
 
   if (!supabaseKey || !supabaseUrl) {
     throw new Error("Supabase URL or Key is missing");
