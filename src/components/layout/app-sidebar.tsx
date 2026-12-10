@@ -45,7 +45,6 @@ const sidebarItems = [
 export function AppSidebar() {
   const pathname = usePathname();
   const router = useRouter();
-
   const { data: user } = useQuery({
     queryKey: ["user"],
     queryFn: () => getUserData(),
