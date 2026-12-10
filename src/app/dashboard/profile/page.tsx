@@ -16,8 +16,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { updateUser } from "@/features/auth/action";
-import { createClient } from "@/lib/supabase/client";
+import { getUserData, updateUser } from "@/features/auth/action";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Loader2, ShieldCheckIcon } from "lucide-react";
@@ -35,7 +34,7 @@ const infoSchema = z.object({
 const passwordSchema = z
   .object({
     password: z.string().min(6, "Password must be at least 6 characters"),
-    confirm_password: z.string().min(1, "Confirm Password is required"),
+    confirm_password: z.string().min(1, "Confirm password is required"),
   })
   .refine((data) => data.password === data.confirm_password, {
     message: "Password do not match",
@@ -44,7 +43,6 @@ const passwordSchema = z
 
 export default function ProfilePage() {
   const router = useRouter();
-  const supabase = createClient();
 
   const infoForm = useForm<z.infer<typeof infoSchema>>({
     resolver: zodResolver(infoSchema),
@@ -64,12 +62,7 @@ export default function ProfilePage() {
 
   const { data: user } = useQuery({
     queryKey: ["user"],
-    queryFn: async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      return user;
-    },
+    queryFn: () => getUserData(),
   });
 
   useEffect(() => {
@@ -79,25 +72,13 @@ export default function ProfilePage() {
     });
   }, [user]);
 
-  const updateInfoMutation = useMutation({
-    mutationFn: (data: z.infer<typeof infoSchema>) => updateUser(data),
-    onSuccess: (data) => {
-      toast.success("User info updated succesfully!");
-    },
-    onError: (error) => {
-      toast.error(
-        error instanceof Error ? error.message : "Failed to update profile",
-      );
-    },
-  });
-
   const { mutate, isPending, isSuccess } = useMutation({
     mutationFn: (payload: {
       type: "info" | "password";
       data: z.infer<typeof infoSchema> | z.infer<typeof passwordSchema>;
     }) => updateUser(payload.type, payload.data),
     onSuccess: () => {
-      toast.success("User  updated successfully!");
+      toast.success("User updated successfully!");
     },
     onError: (error) => {
       toast.error(
@@ -132,15 +113,15 @@ export default function ProfilePage() {
   return (
     <div className="p-2 space-y-4">
       <section id="header">
-        <h1 className="text-4xl font-bold text-primary gap">Profile</h1>
-        <p>Manage you account profile details and securty option</p>
+        <h1 className="text-4xl font-bold text-primary">Profile</h1>
+        <p>Manage your account profile details and security options.</p>
       </section>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card className="gap-4">
           <CardHeader>
             <CardTitle className="text-2xl font-bold">
-              Accoutn Information
+              Account Information
             </CardTitle>
             <CardDescription>
               Update your full name and phone number.
@@ -155,14 +136,12 @@ export default function ProfilePage() {
                     id="email"
                     type="email"
                     value={user?.email || ""}
-                    placeholder="insert your email"
-                    disabled={true}
+                    disabled
                   />
                   <span className="mt-1 text-xs text-muted-foreground">
-                    Email addres cannot be change
+                    Email address cannot be changed.
                   </span>
                 </Field>
-
                 <Controller
                   control={infoForm.control}
                   name="full_name"
@@ -172,7 +151,7 @@ export default function ProfilePage() {
                       <Input
                         {...field}
                         id="full_name"
-                        placeholder="insert your full name"
+                        placeholder="Insert your full name"
                         disabled={isPending}
                         required
                       />
@@ -188,13 +167,13 @@ export default function ProfilePage() {
                   name="phone"
                   render={({ field, fieldState }) => (
                     <Field className="gap-1">
-                      <FieldLabel htmlFor="phone">Phone</FieldLabel>
+                      <FieldLabel htmlFor="phone">Phone Number</FieldLabel>
                       <Input
                         {...field}
                         id="phone"
                         type="tel"
-                        placeholder="insert your phone number"
-                        disabled={false}
+                        placeholder="Insert your phone number"
+                        disabled={isPending}
                         required
                       />
                       {fieldState.invalid && (
@@ -212,7 +191,7 @@ export default function ProfilePage() {
               >
                 {isPending ? (
                   <div className="flex gap-2">
-                    <Loader2 className="w-4 h-2 mr-2 animate-spin " />
+                    <Loader2 className="w-4 h-2 animate-spin" />
                     Saving...
                   </div>
                 ) : (
@@ -222,23 +201,23 @@ export default function ProfilePage() {
             </CardFooter>
           </form>
         </Card>
-
         <Card className="gap-4">
           <CardHeader>
             <CardTitle className="text-2xl font-bold">
-              Securty Settings
+              Security Settings
             </CardTitle>
             <CardDescription>
-              Update your password ti keep your account secure
+              Update your password to keep your account secure.
             </CardDescription>
             <div className="p-3 space-y-3 text-xs border rounded-xl border-border/40 bg-muted/30">
               <div className="flex items-center gap-2 font-semibold text-muted-foreground">
                 <ShieldCheckIcon className="size-3 text-primary" />
-                Password securty rules:
+                Password security rules:
               </div>
+
               <ul className="space-y-1.5 text-muted-foreground">
-                <li>Minimunm 6 Characters (Required)</li>
-                <li>Include a number or special characters (Recommended)</li>
+                <li>Minimum 6 characters (Required)</li>
+                <li>Include a number or special character (Recommended)</li>
               </ul>
             </div>
           </CardHeader>
@@ -256,7 +235,7 @@ export default function ProfilePage() {
                         id="password"
                         type="password"
                         placeholder="At least 6 characters"
-                        disabled={false}
+                        disabled={isPending}
                         required
                       />
                       {fieldState.invalid && (
@@ -265,21 +244,20 @@ export default function ProfilePage() {
                     </Field>
                   )}
                 />
-
                 <Controller
                   control={passwordForm.control}
                   name="confirm_password"
                   render={({ field, fieldState }) => (
                     <Field className="gap-1">
                       <FieldLabel htmlFor="confirm_password">
-                        Confrim Password
+                        Confirm Password
                       </FieldLabel>
                       <Input
                         {...field}
                         id="confirm_password"
                         type="password"
                         placeholder="Repeat your password"
-                        disabled={false}
+                        disabled={isPending}
                         required
                       />
                       {fieldState.invalid && (
@@ -297,7 +275,7 @@ export default function ProfilePage() {
               >
                 {isPending ? (
                   <div className="flex gap-2">
-                    <Loader2 className="w-4 h-2 mr-2 animate-spin " />
+                    <Loader2 className="w-4 h-2 animate-spin" />
                     Updating...
                   </div>
                 ) : (

@@ -1,7 +1,6 @@
 import { Transaction, TransactionUpdate } from "@/app/types/transaction";
 import { GoogleGenAI } from "@google/genai";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
-import { Search } from "lucide-react";
 
 export interface McpAuthSession {
   supabase: SupabaseClient;

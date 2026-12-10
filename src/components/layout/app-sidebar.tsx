@@ -20,9 +20,9 @@ import {
 } from "../ui/sidebar";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
-import { createClient } from "@/lib/supabase/client";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { getUserData, signOut } from "@/features/auth/action";
 
 const sidebarItems = [
   {
@@ -45,28 +45,18 @@ const sidebarItems = [
 export function AppSidebar() {
   const pathname = usePathname();
   const router = useRouter();
-  const supabase = createClient();
 
   const { data: user } = useQuery({
     queryKey: ["user"],
-    queryFn: async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      return user;
-    },
+    queryFn: () => getUserData(),
   });
 
   const handleSignout = async () => {
     try {
-      const { error } = await supabase.auth.signOut();
-      if (error) {
-        toast.error("Failed to logout:" + error.message);
-      } else {
-        toast.success("Logout succesfully!");
-        router.push("auth/login");
-        router.refresh();
-      }
+      await signOut();
+      toast.success("Logout succesfully!");
+      router.push("auth/login");
+      router.refresh();
     } catch {
       toast.error("An expected error occurred while logout");
     }
@@ -74,7 +64,7 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon" variant="floating">
-      <SidebarHeader className="gap-2 flex-row items-center">
+      <SidebarHeader className="flex-row items-center gap-2">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild>
@@ -111,18 +101,18 @@ export function AppSidebar() {
           </SidebarMenu>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter className=" border-t border-sidebar-border">
+      <SidebarFooter className="border-t border-sidebar-border">
         <div className="flex flex-col gap-2">
           {user && (
             <div className="px-3 pt-2">
               {user.user_metadata?.full_name && (
-                <div className="font-semibold text-primary truncate">
+                <div className="font-semibold truncate text-primary">
                   {" "}
                   {user.user_metadata.full_name}
                 </div>
               )}
               {user.user_metadata?.email && (
-                <div className="text-xs text-muted-foreground truncate">
+                <div className="text-xs truncate text-muted-foreground">
                   {" "}
                   {user.user_metadata.email}
                 </div>
@@ -132,7 +122,7 @@ export function AppSidebar() {
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton
-                className="w-full text-destructive hover:bg-destructive/10 hover:text-destructive py-5 cursor-pointer"
+                className="w-full py-5 cursor-pointer text-destructive hover:bg-destructive/10 hover:text-destructive"
                 onClick={handleSignout}
                 tooltip="Logout"
               >
