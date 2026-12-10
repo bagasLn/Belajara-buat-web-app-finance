@@ -1,4 +1,5 @@
 import { Transaction, TransactionUpdate } from "@/app/types/transaction";
+import { ENVIRONMENT } from "@/config/environment";
 import { GoogleGenAI } from "@google/genai";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 
@@ -11,8 +12,8 @@ export interface McpAuthSession {
 let cacheSession: McpAuthSession | null = null;
 
 function createSupabaseClient(): SupabaseClient {
-  const supabaseUrl = process.env.SUPABASE_URL;
-  const supabaseKey = process.env.PUBLISHABLE_KEY;
+  const supabaseUrl = ENVIRONMENT.supabaseUrl;
+  const supabaseKey = ENVIRONMENT.supabaseKey;
 
   if (!supabaseKey || !supabaseUrl) {
     throw new Error("Supabase URL or Key is missing");
